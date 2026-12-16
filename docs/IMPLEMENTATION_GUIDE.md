@@ -4,7 +4,7 @@
 
 - Frontend: React 18, Vite, React Router, CSS responsive.
 - Backend: Node.js ES modules, Express REST API.
-- Database: SQLite qua better-sqlite3; schema và seed tự khởi tạo.
+- Database: PostgreSQL qua `pg`; schema và seed được khởi tạo tự động.
 - Bảo mật: bcryptjs, JWT, prepared statements, role middleware, environment variables.
 - Tạo đoạn AI: endpoint chat completions tương thích OpenAI; local fallback để demo không cần secret.
 
