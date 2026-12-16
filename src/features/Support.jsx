@@ -1,0 +1,5 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../shared/api.js';
+import { Frame, Notice } from '../shared/PageFrame.jsx';
+export function Support(){const [reason,setReason]=useState(''),[details,setDetails]=useState(''),[notice,setNotice]=useState(''),[error,setError]=useState('');async function submit(e){e.preventDefault();try{await api('/reports',{method:'POST',body:JSON.stringify({reason,details})});setReason('');setDetails('');setNotice('Đã gửi báo cáo để quản trị viên xem xét.');}catch(e){setError(e.message);}}return <Frame eyebrow="SUPPORT" title="Báo cáo nội dung" description="Gửi vấn đề về dữ liệu, nội dung AI hoặc trải nghiệm sử dụng."><Notice error={error} notice={notice}/><form className="module-card document-form" onSubmit={submit}><input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Lý do báo cáo" required maxLength={100}/><textarea value={details} onChange={e=>setDetails(e.target.value)} placeholder="Mô tả chi tiết (không bắt buộc)" maxLength={2000}/><button className="button button-dark">Gửi báo cáo ↗</button></form></Frame>}
