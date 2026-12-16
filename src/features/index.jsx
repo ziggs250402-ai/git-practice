@@ -1,0 +1,9 @@
+export { Learn } from './Learn.jsx';
+export { Assessment } from './Assessment.jsx';
+export { Career } from './Career.jsx';
+export { AIStudio } from './AIStudio.jsx';
+export { Games } from './Games.jsx';
+export { PersonalLibrary } from './PersonalLibrary.jsx';
+export { Support } from './Support.jsx';
+export { Profile } from './Profile.jsx';
+export { AdminTools } from './AdminTools.jsx';
