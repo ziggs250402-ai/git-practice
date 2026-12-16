@@ -1,0 +1,2 @@
+export function Frame({eyebrow,title,description,children}){return <section className="page-wrap"><div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}<span>.</span></h1><p>{description}</p></div></div>{children}</section>}
+export function Notice({error,notice}){return <>{error&&<div className="inline-error">{error}</div>}{notice&&<div className="notice">{notice}</div>}</>}
