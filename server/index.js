@@ -54,9 +54,85 @@ app.post('/api/auth/login',async(req,res)=>{ const {email,password}=req.body||{}
 app.get('/api/auth/me',auth,async(req,res)=>res.json(req.user));
 app.patch('/api/auth/me',auth,async(req,res)=>{ const name=String(req.body?.name||'').trim(); if(name.length<2||name.length>60) return fail(res,400,'Tên cần dài từ 2 đến 60 ký tự.'); await execute('UPDATE users SET name=$1 WHERE id=$2', [name,req.user.id]); res.json(await one('SELECT id,name,email,role,status FROM users WHERE id=$1', [req.user.id])); });
 app.get('/api/topics',async(req,res)=>{ const {q='',level=''}=req.query; const topics=await query(`SELECT t.id,t.name,t.description,COUNT(v.id) word_count FROM topics t LEFT JOIN vocabulary v ON v.topic_id=t.id AND ($1='' OR v.level=$1) WHERE t.status='active' AND ($2='' OR t.name LIKE $3) GROUP BY t.id ORDER BY t.name`, [level,q,`%${q}%`]); res.json(topics); });
-app.get('/api/vocabulary',async(req,res)=>{ const {topic,level,q=''}=req.query; const items=await query(`SELECT v.id,v.word,v.meaning,v.level,t.id topic_id,t.name topic FROM vocabulary v JOIN topics t ON t.id=v.topic_id WHERE t.status='active' AND ($1='' OR t.id=$2) AND ($3='' OR v.level=$4) AND ($5='' OR v.word LIKE $6) ORDER BY v.word`, [topic||'',Number(topic)||-1,level||'',level||'',q,`%${q}%`]); res.json(items); });
+app.get('/api/vocabulary',async(req,res)=>{
+  const {topic,level,q=''}=req.query;
+  const topicId=Number(topic);
+  if(Number.isSafeInteger(topicId)&&topicId>0&&['A1','A2','B1'].includes(String(level||''))){
+    const current=await one('SELECT vocabulary_ids FROM current_vocabulary_sets WHERE topic_id=$1 AND level=$2',[topicId,level]);
+    if(current)return res.json(await query(`SELECT v.id,v.word,v.meaning,v.level,t.id topic_id,t.name topic FROM vocabulary v JOIN topics t ON t.id=v.topic_id WHERE t.status='active' AND v.id=ANY($1::bigint[]) AND ($2='' OR v.word LIKE $3) ORDER BY v.word`,[current.vocabulary_ids,q,`%${q}%`]));
+  }
+  const items=await query(`SELECT v.id,v.word,v.meaning,v.level,t.id topic_id,t.name topic FROM vocabulary v JOIN topics t ON t.id=v.topic_id WHERE t.status='active' AND ($1='' OR t.id=$2) AND ($3='' OR v.level=$4) AND ($5='' OR v.word LIKE $6) ORDER BY v.word`, [topic||'',Number(topic)||-1,level||'',level||'',q,`%${q}%`]);
+  res.json(items);
+});
+app.post('/api/vocabulary/refresh',async(req,res)=>{
+  const topicId=Number(req.body?.topic_id),level=String(req.body?.level||'');
+  if(!Number.isSafeInteger(topicId)||topicId<1||!['A1','A2','B1'].includes(level))return fail(res,400,'Chủ đề hoặc cấp độ chưa hợp lệ.');
+  const topic=await one("SELECT id,name FROM topics WHERE id=$1 AND status='active'",[topicId]);
+  if(!topic)return fail(res,404,'Không tìm thấy chủ đề.');
+  const key=String(process.env.GEMINI_API_KEY||process.env.AI_API_KEY||'').trim();
+  if(!key||/^(your-|replace-|placeholder|<.*>)/i.test(key))return fail(res,503,'Cần cấu hình GEMINI_API_KEY hợp lệ để tạo từ mới.');
+  const existing=await query('SELECT word FROM vocabulary WHERE topic_id=$1',[topicId]);
+  const model=process.env.GEMINI_MODEL||process.env.AI_MODEL||'gemini-3.5-flash-lite';
+  let data;
+  try{
+    const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({
+        systemInstruction:{parts:[{text:'Generate exactly 9 new, distinct English vocabulary words for the requested topic and CEFR level. Do not use any excluded word. Return a JSON object with a words array; each item must contain a lowercase English word and its concise Vietnamese meaning.'}]},
+        contents:[{role:'user',parts:[{text:`Topic: ${topic.name}. CEFR level: ${level}. Excluded words: ${existing.map(item=>item.word).join(', ')||'none'}.`}]}],
+        generationConfig:{temperature:0.8,responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{words:{type:'ARRAY',items:{type:'OBJECT',properties:{word:{type:'STRING'},meaning:{type:'STRING'}},required:['word','meaning']}}},required:['words']},maxOutputTokens:700}
+      }),
+      signal:AbortSignal.timeout(20000)
+    });
+    data=await response.json().catch(()=>({}));
+    if(!response.ok){
+      console.error('Gemini vocabulary refresh failed:',response.status,String(data.error?.message||'').slice(0,240));
+      return fail(res,502,'Gemini chưa thể tạo danh sách từ mới. Vui lòng thử lại.');
+    }
+  }catch(error){
+    console.error('Gemini vocabulary refresh failed:',error.message);
+    return fail(res,502,'Không kết nối được Gemini để tạo từ mới. Vui lòng thử lại.');
+  }
+  let parsed;
+  try{
+    const raw=data.candidates?.[0]?.content?.parts?.map(part=>part.text||'').join('').trim();
+    if(!raw)throw new Error('Gemini returned an empty response.');
+    parsed=JSON.parse(raw);
+  }catch(error){
+    console.error('Gemini vocabulary response could not be parsed:',error.message);
+    return fail(res,502,'Gemini trả về danh sách không hợp lệ. Vui lòng thử lại.');
+  }
+  const excluded=new Set(existing.map(item=>item.word.toLowerCase()));
+  const seen=new Set();
+  const fresh=(Array.isArray(parsed.words)?parsed.words:[]).flatMap(item=>{
+    const word=String(item?.word||'').trim().toLowerCase();
+    const meaning=String(item?.meaning||'').trim();
+    if(!/^[a-z]+(?:[-'][a-z]+)*$/.test(word)||!meaning||meaning.length>100||excluded.has(word)||seen.has(word))return [];
+    seen.add(word);
+    return [{word,meaning}];
+  });
+  if(fresh.length!==9)return fail(res,502,'Gemini chưa tạo đủ 9 từ mới hợp lệ. Vui lòng thử lại.');
+  try{
+    const words=await transaction(async tx=>{
+      const ids=[];
+      for(const item of fresh){
+        const inserted=await tx.execute('INSERT INTO vocabulary(word,meaning,level,topic_id) VALUES ($1,$2,$3,$4) ON CONFLICT(word,topic_id) DO NOTHING RETURNING id',[item.word,item.meaning,level,topicId]);
+        if(!inserted.id)throw new Error('A generated word already exists.');
+        ids.push(inserted.id);
+      }
+      await tx.query('INSERT INTO current_vocabulary_sets(topic_id,level,vocabulary_ids) VALUES ($1,$2,$3::bigint[]) ON CONFLICT(topic_id,level) DO UPDATE SET vocabulary_ids=EXCLUDED.vocabulary_ids,updated_at=CURRENT_TIMESTAMP',[topicId,level,ids]);
+      return tx.query('SELECT v.id,v.word,v.meaning,v.level,t.id topic_id,t.name topic FROM vocabulary v JOIN topics t ON t.id=v.topic_id WHERE v.id=ANY($1::bigint[]) ORDER BY v.word',[ids]);
+    });
+    res.status(201).json(words);
+  }catch(error){
+    if(error.message==='A generated word already exists.')return fail(res,409,'Từ vừa tạo đã được thêm trước đó. Hãy thử tạo lại bộ từ mới.');
+    throw error;
+  }
+});
 app.get('/api/vocabulary/status',auth,async(req,res)=>res.json(await query('SELECT s.vocabulary_id AS id,s.status,s.updated_at,v.word,v.meaning,v.level,t.name AS topic FROM user_vocabulary_status s JOIN vocabulary v ON v.id=s.vocabulary_id JOIN topics t ON t.id=v.topic_id WHERE s.user_id=$1 ORDER BY s.updated_at DESC', [req.user.id])));
-app.put('/api/vocabulary/status/:id',auth,async(req,res)=>{const status=String(req.body?.status||'');if(!['learning','learned','review'].includes(status))return fail(res,400,'Trạng thái từ vựng không hợp lệ.');if(!await one('SELECT id FROM vocabulary WHERE id=$1',[req.params.id]))return fail(res,404,'Không tìm thấy từ vựng.');await execute('INSERT INTO user_vocabulary_status(user_id,vocabulary_id,status,updated_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP) ON CONFLICT(user_id,vocabulary_id) DO UPDATE SET status=EXCLUDED.status,updated_at=CURRENT_TIMESTAMP',[req.user.id,req.params.id,status]);res.json({id:Number(req.params.id),status});});
+app.put('/api/vocabulary/status/:id',auth,async(req,res)=>{const status=String(req.body?.status||'');if(!['learning','learned','review'].includes(status))return fail(res,400,'Trạng thái từ vựng không hợp lệ.');if(!await one('SELECT id FROM vocabulary WHERE id=$1',[req.params.id]))return fail(res,404,'Không tìm thấy từ vựng.');await execute('INSERT INTO user_vocabulary_status(user_id,vocabulary_id,status,updated_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP) ON CONFLICT(user_id,vocabulary_id) DO UPDATE SET status=EXCLUDED.status,updated_at=CURRENT_TIMESTAMP RETURNING vocabulary_id',[req.user.id,req.params.id,status]);res.json({id:Number(req.params.id),status});});
+app.delete('/api/vocabulary/status/:id',auth,async(req,res)=>{await execute('DELETE FROM user_vocabulary_status WHERE user_id=$1 AND vocabulary_id=$2',[req.user.id,req.params.id]);res.json({ok:true});});
 app.post('/api/quizzes/attempts',auth,async(req,res)=>{const {quiz_type='multiple-choice',level='A1',topic_id=null,correct_count=0,total_questions=0}=req.body||{};const correct=Number(correct_count),total=Number(total_questions);if(!['multiple-choice','fill-blank','matching'].includes(quiz_type)||!['A1','A2','B1'].includes(level)||!Number.isInteger(correct)||!Number.isInteger(total)||total<1||total>50||correct<0||correct>total)return fail(res,400,'Kết quả quiz không hợp lệ.');const row=await execute('INSERT INTO quiz_attempts(user_id,quiz_type,topic_id,level,correct_count,total_questions) VALUES ($1,$2,$3,$4,$5,$6)',[req.user.id,quiz_type,topic_id,level,correct,total]);res.status(201).json({id:row.id,correct_count:correct,total_questions:total});});
 app.post('/api/ai/generate',async(req,res)=>{ const {topic='Daily Life',level='A1',words=[],length=100,style='paragraph'}=req.body||{}; if(!Array.isArray(words)||words.length<1||words.length>15||words.some(w=>typeof w!=='string'||w.length>40)) return fail(res,400,'Chọn từ 1 đến 15 từ hợp lệ.'); if(!['A1','A2','B1'].includes(level)||![50,100,150].includes(Number(length))||!['paragraph','story','dialogue'].includes(style)) return fail(res,400,'Chủ đề, cấp độ, độ dài hoặc kiểu bài chưa hợp lệ.');
  let text='';let aiGenerated=false; const key=process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
@@ -80,6 +156,8 @@ app.get('/api/dashboard',auth,async(req,res)=>{const rows=await query("SELECT id
 app.put('/api/dashboard/goals',auth,async(req,res)=>{const minutes=Number(req.body?.daily_minutes),wpm=Number(req.body?.daily_wpm);if(!Number.isInteger(minutes)||minutes<1||minutes>240||!Number.isFinite(wpm)||wpm<1||wpm>300)return fail(res,400,'Mục tiêu cần từ 1–240 phút và 1–300 WPM.');await execute('INSERT INTO user_goals(user_id,daily_minutes,daily_wpm,updated_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO UPDATE SET daily_minutes=excluded.daily_minutes,daily_wpm=excluded.daily_wpm,updated_at=CURRENT_TIMESTAMP', [req.user.id,minutes,wpm]);res.json({daily_minutes:minutes,daily_wpm:wpm});});
 app.get('/api/dashboard/learning',auth,async(req,res)=>{const vocabulary=await one("SELECT COUNT(*) FILTER (WHERE status='learned') AS learned,COUNT(*) FILTER (WHERE status='learning') AS learning,COUNT(*) FILTER (WHERE status='review') AS review FROM user_vocabulary_status WHERE user_id=$1",[req.user.id]);const quizzes=await query('SELECT q.id,q.quiz_type,q.level,q.correct_count,q.total_questions,q.created_at,t.name AS topic FROM quiz_attempts q LEFT JOIN topics t ON t.id=q.topic_id WHERE q.user_id=$1 ORDER BY q.created_at DESC LIMIT 10',[req.user.id]);const summary=await one('SELECT COUNT(*) AS attempts,COALESCE(SUM(correct_count),0) AS correct,COALESCE(SUM(total_questions),0) AS total FROM quiz_attempts WHERE user_id=$1',[req.user.id]);res.json({vocabulary,quizzes,quiz_summary:summary});});
 app.get('/api/library/favorites',auth,async(req,res)=>res.json(await query('SELECT v.id,v.word,v.meaning,v.level,t.name topic FROM user_favorites f JOIN vocabulary v ON v.id=f.vocabulary_id JOIN topics t ON t.id=v.topic_id WHERE f.user_id=$1 ORDER BY f.created_at DESC', [req.user.id])));
+app.get('/api/library/saved-words',auth,async(req,res)=>res.json(await query(`SELECT v.id,v.word,v.meaning,v.level,t.name topic FROM user_favorites f JOIN vocabulary v ON v.id=f.vocabulary_id JOIN topics t ON t.id=v.topic_id WHERE f.user_id=$1 UNION SELECT v.id,v.word,v.meaning,v.level,t.name topic FROM user_vocabulary_status s JOIN vocabulary v ON v.id=s.vocabulary_id JOIN topics t ON t.id=v.topic_id WHERE s.user_id=$1 AND s.status='learned' ORDER BY word`,[req.user.id])));
+app.delete('/api/library/saved-words/:id',auth,async(req,res)=>{if(!await one('SELECT id FROM vocabulary WHERE id=$1',[req.params.id]))return fail(res,404,'Không tìm thấy từ vựng.');await transaction(async tx=>{await tx.execute('DELETE FROM user_favorites WHERE user_id=$1 AND vocabulary_id=$2',[req.user.id,req.params.id]);await tx.execute("DELETE FROM user_vocabulary_status WHERE user_id=$1 AND vocabulary_id=$2 AND status='learned'",[req.user.id,req.params.id]);});res.json({ok:true});});
 app.post('/api/library/favorites/:id',auth,async(req,res)=>{if(!await one('SELECT id FROM vocabulary WHERE id=$1', [req.params.id]))return fail(res,404,'Không tìm thấy từ vựng.');await execute('INSERT INTO user_favorites(user_id,vocabulary_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.user.id,req.params.id]);res.status(201).json({ok:true});});
 app.delete('/api/library/favorites/:id',auth,async(req,res)=>{await execute('DELETE FROM user_favorites WHERE user_id=$1 AND vocabulary_id=$2', [req.user.id,req.params.id]);res.json({ok:true});});
 app.get('/api/admin/overview',auth,admin,async(_req,res)=>res.json({users:(await one('SELECT COUNT(*) n FROM users')).n,sessions:(await one('SELECT COUNT(*) n FROM practice_sessions')).n,topics:(await one('SELECT COUNT(*) n FROM topics')).n}));
