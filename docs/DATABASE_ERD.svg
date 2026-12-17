@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+  <title id="title">TypeMind AI PostgreSQL Entity Relationship Diagram</title>
+  <desc id="desc">Entity relationship diagram of the TypeMind AI application database.</desc>
+  <defs>
+    <style>
+      .bg{fill:#f4f7fb}.title{font:700 30px Arial,sans-serif;fill:#142238}.subtitle{font:15px Arial,sans-serif;fill:#53647a}
+      .box{fill:#fff;stroke:#a8bbd2;stroke-width:2;rx:12}.head{fill:#183b63}.headtext{font:700 18px Arial,sans-serif;fill:#fff}.field{font:14px Consolas,monospace;fill:#25364b}.muted{fill:#6c7d91}
+      .rel{fill:none;stroke:#7188a4;stroke-width:2.2}.optional{stroke-dasharray:7 6}.label{font:12px Arial,sans-serif;fill:#52657c}.pk{fill:#143f74;font-weight:bold}.fk{fill:#287352;font-weight:bold}
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#7188a4"/></marker>
+  </defs>
+  <rect class="bg" width="1600" height="1200"/>
+  <text class="title" x="48" y="54">TypeMind AI — Database ERD</text>
+  <text class="subtitle" x="48" y="82">PostgreSQL schema from server/database.js · PK = primary key · FK = foreign key</text>
+
+  <!-- Relationships are routed behind the entity cards. Crow's-foot style endpoint labels summarize cardinality. -->
+  <g class="rel">
+    <path d="M330 250 H405 V180 H495" marker-end="url(#arrow)"/><path d="M330 278 H390 V485 H495" marker-end="url(#arrow)"/>
+    <path d="M330 665 H410 V365 H495" marker-end="url(#arrow)"/><path d="M330 690 H430 V815 H495" marker-end="url(#arrow)"/>
+    <path d="M330 715 H380 V960 H495" marker-end="url(#arrow)"/><path d="M330 740 H395 V1040 H495" marker-end="url(#arrow)"/>
+    <path d="M330 765 H455 V1010 H840" marker-end="url(#arrow)"/>
+    <path d="M330 790 H460 V570 H840" marker-end="url(#arrow)"/>
+    <path d="M690 180 H750 V475 H840" marker-end="url(#arrow)"/>
+    <path d="M690 180 H735 V355 H840" marker-end="url(#arrow)"/>
+    <path d="M690 475 H760 V250 H840" marker-end="url(#arrow)"/>
+    <path d="M1035 250 H1125 V190 H1220" marker-end="url(#arrow)"/>
+    <path d="M1035 570 H1125 V510 H1220" marker-end="url(#arrow)"/>
+    <path class="optional" d="M330 815 H455 V280 H840" marker-end="url(#arrow)"/>
+    <path class="optional" d="M330 815 H475 V440 H840" marker-end="url(#arrow)"/>
+    <path d="M330 340 H745 V810 H840" marker-end="url(#arrow)"/>
+    <path d="M690 540 H765 V850 H840" marker-end="url(#arrow)"/>
+    <path d="M330 360 H720 V1000 H840" marker-end="url(#arrow)"/>
+    <path class="optional" d="M690 220 H780 V1040 H840" marker-end="url(#arrow)"/>
+  </g>
+  <g class="label">
+    <text x="345" y="238">1 : 0..*</text><text x="345" y="460">1 : 0..*</text>
+    <text x="345" y="646">1 : 0..*</text><text x="345" y="805">1 : 0..*</text>
+    <text x="345" y="951">1 : 0..*</text><text x="345" y="1032">1 : 0..*</text>
+    <text x="705" y="170">1 : 0..*</text><text x="705" y="345">1 : 0..*</text>
+    <text x="710" y="464">1 : 0..*</text><text x="1040" y="238">1 : 0..*</text>
+    <text x="1040" y="560">1 : 0..*</text><text x="345" y="830">0..1 : 0..*</text>
+  </g>
+
+  <!-- Users -->
+  <g transform="translate(48 145)"><rect class="box" width="282" height="238"/><path class="head" d="M12 0h258a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">users</text>
+    <text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98">name VARCHAR(60)</text><text class="field" x="18" y="124">email VARCHAR(254) UNIQUE</text><text class="field" x="18" y="150">password_hash VARCHAR(255)</text><text class="field" x="18" y="176">role VARCHAR(20)</text><text class="field" x="18" y="202">status VARCHAR(20)</text><text class="field muted" x="18" y="226">created_at TIMESTAMP</text></g>
+  <!-- Topics -->
+  <g transform="translate(495 120)"><rect class="box" width="195" height="154"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">topics</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98">name UNIQUE</text><text class="field" x="18" y="124">description, status</text></g>
+  <!-- Vocabulary -->
+  <g transform="translate(495 425)"><rect class="box" width="195" height="155"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">vocabulary</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98">word, meaning</text><text class="field" x="18" y="124">level</text><text class="field" x="18" y="148"><tspan class="fk">FK</tspan><tspan> topic_id</tspan></text></g>
+  <!-- Sessions -->
+  <g transform="translate(840 145)"><rect class="box" width="195" height="210"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">practice_sessions</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98"><tspan class="fk">FK</tspan><tspan> user_id NULL</tspan></text><text class="field" x="18" y="124"><tspan class="fk">FK</tspan><tspan> topic_id NULL</tspan></text><text class="field" x="18" y="150">target, typed TEXT</text><text class="field" x="18" y="176">duration, wpm, accuracy</text><text class="field muted" x="18" y="202">character counts, created_at</text></g>
+  <!-- Favorites -->
+  <g transform="translate(840 425)"><rect class="box" width="195" height="145"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">user_favorites</text><text class="field" x="18" y="72"><tspan class="pk">PK/FK</tspan><tspan> user_id</tspan></text><text class="field" x="18" y="98"><tspan class="pk">PK/FK</tspan><tspan> vocabulary_id</tspan></text><text class="field muted" x="18" y="124">created_at</text></g>
+  <!-- Goals -->
+  <g transform="translate(840 625)"><rect class="box" width="195" height="128"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">user_goals</text><text class="field" x="18" y="72"><tspan class="pk fk">PK/FK</tspan><tspan> user_id</tspan></text><text class="field" x="18" y="98">daily_minutes, daily_wpm</text><text class="field muted" x="18" y="120">updated_at</text></g>
+  <!-- Collections -->
+  <g transform="translate(495 760)"><rect class="box" width="195" height="125"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">collections</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98"><tspan class="fk">FK</tspan><tspan> user_id</tspan></text><text class="field muted" x="18" y="120">name, created_at</text></g>
+  <!-- Collection items -->
+  <g transform="translate(840 460)"><rect class="box" width="195" height="110"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="12" y="30">collection_items</text><text class="field" x="18" y="72"><tspan class="pk fk">PK/FK</tspan><tspan> collection_id</tspan></text><text class="field" x="18" y="98"><tspan class="pk fk">PK/FK</tspan><tspan> vocabulary_id</tspan></text></g>
+  <!-- User-owned tables -->
+  <g transform="translate(48 600)"><rect class="box" width="282" height="126"/><path class="head" d="M12 0h258a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">documents</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98"><tspan class="fk">FK</tspan><tspan> user_id · name · content</tspan></text><text class="field muted" x="18" y="120">created_at</text></g>
+  <g transform="translate(48 755)"><rect class="box" width="282" height="112"/><path class="head" d="M12 0h258a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">user_progress</text><text class="field" x="18" y="72"><tspan class="pk fk">PK/FK</tspan><tspan> user_id</tspan></text><text class="field" x="18" y="98"><tspan class="pk">PK</tspan><tspan> unit_id · score · completed_at</tspan></text></g>
+  <g transform="translate(48 890)"><rect class="box" width="282" height="112"/><path class="head" d="M12 0h258a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">daily_plans</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98"><tspan class="fk">FK</tspan><tspan> user_id · date · title · completed</tspan></text></g>
+  <g transform="translate(495 920)"><rect class="box" width="195" height="112"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">abuse_reports</text><text class="field" x="18" y="72"><tspan class="pk">PK</tspan><tspan> id BIGINT</tspan></text><text class="field" x="18" y="98"><tspan class="fk">FK</tspan><tspan> user_id NULL · status</tspan></text></g>
+  <g transform="translate(495 1040)"><rect class="box" width="195" height="70"/><path class="head" d="M12 0h171a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">game_scores</text><text class="field" x="18" y="64"><tspan class="pk">PK</tspan><tspan> id · </tspan><tspan class="fk">FK</tspan><tspan> user_id · game · score</tspan></text></g>
+  <g transform="translate(840 760)"><rect class="box" width="230" height="150"/><path class="head" d="M12 0h206a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="12" y="30">user_vocabulary_status</text><text class="field" x="14" y="72"><tspan class="pk fk">PK/FK</tspan><tspan> user_id</tspan></text><text class="field" x="14" y="98"><tspan class="pk fk">PK/FK</tspan><tspan> vocabulary_id</tspan></text><text class="field" x="14" y="124">status · updated_at</text></g>
+  <g transform="translate(840 940)"><rect class="box" width="230" height="150"/><path class="head" d="M12 0h206a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">quiz_attempts</text><text class="field" x="14" y="72"><tspan class="pk">PK</tspan><tspan> id</tspan></text><text class="field" x="14" y="98"><tspan class="fk">FK</tspan><tspan> user_id · topic_id NULL</tspan></text><text class="field" x="14" y="124">type · level · score · date</text></g>
+  <g transform="translate(1220 140)"><rect class="box" width="310" height="130"/><path class="head" d="M12 0h286a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">topics → vocabulary</text><text class="field" x="18" y="72">One topic groups many words.</text><text class="field" x="18" y="98">A word belongs to one topic.</text><text class="field muted" x="18" y="122">Unique: (word, topic_id)</text></g>
+  <g transform="translate(1220 460)"><rect class="box" width="310" height="120"/><path class="head" d="M12 0h286a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">collections ↔ vocabulary</text><text class="field" x="18" y="72">Many-to-many via collection_items.</text><text class="field muted" x="18" y="98">Deletes cascade to item rows.</text></g>
+  <g transform="translate(1220 940)"><rect class="box" width="310" height="120"/><path class="head" d="M12 0h286a12 12 0 0 1 12 12v34H0V12A12 12 0 0 1 12 0"/><text class="headtext" x="18" y="30">users → user data</text><text class="field" x="18" y="72">User-owned rows cascade on delete.</text><text class="field muted" x="18" y="98">Reports retain rows with user_id NULL.</text></g>
+</svg>
